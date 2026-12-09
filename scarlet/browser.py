@@ -16,6 +16,23 @@ import paths
 
 HOST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "browser_host.py")
 TIMEOUTS = {"open": 40, "screenshot": 30}   # seconds per command; the rest use DEFAULT
+# The live view: what the browser shows and where the AI cursor goes, for the app's browser pane. Each browser writes
+# LIVE/<pid>.json (+ <pid>.jpg frames); the Scarlet server lists them. Frames are only taken while someone watches
+# (the server touches WATCHED while the pane is open), so an unwatched browser costs nothing extra.
+LIVE = os.path.join(paths.CACHE, "browser", "live")
+WATCHED = os.path.join(LIVE, "watched")
+GLIDE = 0.6          # seconds the cursor travels to an element before the action, while watched
+FRAME_EVERY = 0.7    # seconds between frames of a watched, idle page (loading, animations)
+ACTION_LABEL = {"open": "Opening", "click": "Clicking", "type": "Typing", "select": "Choosing", "scroll": "Scrolling",
+                "back": "Going back", "forward": "Going forward", "read": "Reading", "snapshot": "Looking at the page",
+                "screenshot": "Taking a screenshot"}
+
+
+def watched():
+    try:
+        return time.time() - os.path.getmtime(WATCHED) < 3
+    except OSError:
+        return False
 DEFAULT_TIMEOUT = 25
 START_TIMEOUT = 30
 
@@ -34,6 +51,9 @@ class Browser:
         self.counter = 0
         self.last = 0.0
         self.timer = None
+        self.state = {"pid": os.getpid(), "seq": 0, "clicks": 0, "open": False, "url": "", "title": "", "action": "",
+                      "pointer": None, "frame": 0, "width": 1280, "height": 800}
+        self.frame_at = 0.0
 
     # ---- the host process ----
     def alive(self):
@@ -72,6 +92,7 @@ class Browser:
             process, self.process = self.process, None
         if process is None:
             return
+        self.publish(open=False, action="Closed", pointer=None)
         try:
             process.stdin.write('{"cmd": "close"}\n')
             process.stdin.flush()
@@ -89,15 +110,78 @@ class Browser:
 
     def watch(self):
         while True:
-            time.sleep(min(1.0, max(0.05, self.idle / 5)))
-            with self.lock:
+            time.sleep(min(FRAME_EVERY, max(0.05, self.idle / 5)))
+            if not self.lock.acquire(timeout=0.05):
+                continue   # a call is running; it takes its own frames
+            try:
                 if self.alive() and time.time() - self.last >= self.idle:
                     self.stop()
+                elif self.alive() and watched() and time.time() - self.frame_at >= FRAME_EVERY:
+                    self.frame()
+            finally:
+                self.lock.release()
+
+    # ---- the live view ----
+    def publish(self, **changes):
+        self.state.update(changes, seq=self.state["seq"] + 1, time=time.time())
+        try:
+            os.makedirs(LIVE, exist_ok=True)
+            path = os.path.join(LIVE, f"{os.getpid()}.json")
+            with open(path + ".tmp", "w") as f:
+                json.dump(self.state, f)
+            os.replace(path + ".tmp", path)
+        except OSError:
+            pass
+
+    def frame(self):
+        """A frame of the page for the live view (only while watched; the lock is held by the caller)."""
+        self.frame_at = time.time()
+        if not watched() or not self.alive():
+            return
+        used = self.last   # a frame is not use: watching must not keep an idle browser open
+        try:
+            r = self._send("frame", path=os.path.join(LIVE, f"{os.getpid()}.jpg"))
+            self.last = used
+            self.publish(frame=self.state["frame"] + 1, url=r.get("url", ""), title=r.get("title", ""),
+                         width=r.get("width", 1280), height=r.get("height", 800), open=True)
+        except RuntimeError:
+            pass
+
+    def act(self, cmd, ref, **args):
+        """An action on an element: while watched the cursor first travels to it (GLIDE), then clicks."""
+        with self.lock:
+            if not self.alive():
+                self.start()
+            label = ACTION_LABEL.get(cmd, cmd)
+            if watched():
+                p = self._send("point", ref=ref)
+                if p.get("x") is not None:
+                    self.frame()
+                    self.publish(action=label, pointer={"x": p["x"], "y": p["y"]}, open=True)
+                    time.sleep(GLIDE)
+                    self.publish(clicks=self.state["clicks"] + 1)
+            answer = self._send(cmd, ref=ref, **args)
+            self.publish(action=label, url=answer.get("url", ""), title=answer.get("title", ""), open=True)
+            self.frame()
+            return answer
 
     close_now = stop
 
     # ---- calls ----
     def call(self, cmd, **args):
+        with self.lock:
+            if not self.alive():
+                self.start()
+            if cmd in ACTION_LABEL:
+                self.publish(action=ACTION_LABEL[cmd], open=True)
+            answer = self._send(cmd, **args)
+            if cmd in ACTION_LABEL:
+                self.publish(url=answer.get("url", self.state["url"]), title=answer.get("title", self.state["title"]))
+                self.frame()
+            return answer
+
+    def _send(self, cmd, **args):
+        """One command to the host and its answer (the lock is held by the caller)."""
         with self.lock:
             if not self.alive():
                 self.start()
@@ -134,9 +218,9 @@ class Browser:
         return self.call("open", url=url)
 
     def snapshot(self): return self.call("snapshot")
-    def click(self, ref): return self.call("click", ref=ref)
-    def type(self, ref, text, submit=False): return self.call("type", ref=ref, text=text, submit=bool(submit))
-    def select(self, ref, value): return self.call("select", ref=ref, value=value)
+    def click(self, ref): return self.act("click", ref)
+    def type(self, ref, text, submit=False): return self.act("type", ref, text=text, submit=bool(submit))
+    def select(self, ref, value): return self.act("select", ref, value=value)
     def scroll(self, direction="down", amount=None): return self.call("scroll", direction=direction, amount=amount)
     def back(self): return self.call("back")
     def forward(self): return self.call("forward")

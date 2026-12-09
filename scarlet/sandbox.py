@@ -23,7 +23,7 @@ VENV = paths.SANDBOX_VENV
 BOXES = paths.SANDBOX
 KEY = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 OUT_LIMIT = 8000
-FONTS = f"{HOME}/.local/share/fonts/garnet"   # Commissioner, the phone page's font, for charts
+FONTS = os.environ.get("SCARLET_CHART_FONTS") or f"{HOME}/.local/share/fonts/scarlet"   # TTF fonts charts use (Commissioner looks like the page)
 SHOWN = {".png", ".jpg", ".jpeg", ".svg", ".gif", ".webp"}
 
 

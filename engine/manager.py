@@ -80,7 +80,7 @@ def path_setting(key, s=None):
 # and llama-server refuses images without the projector.
 # Memory profiles: "full" keeps the whole model in RAM (fastest); "cowork" leaves the computer room to work beside it:
 # Strata pins only the experts in use (the rest stays on the SSD, readable on demand), the context is 64k and its
-# memory 4-bit. Measured numbers are in docs/configuration.md.
+# memory 4-bit, and the picture reader is off (no screenshots or photos for the model). Measured: docs/configuration.md.
 PROFILES = ("full", "cowork")
 DEFAULTS = {"engine": "strata", "model": "default", "ctx": 262144, "vision": True, "draft": 2, "ubatch": 2048, "profile": "full",
             "effort": "codex", "temperature": None, "top_p": None, "max_output_tokens": 0, "live_view": True,
@@ -132,8 +132,6 @@ def clean(raw):
         s["ctx"] = raw["ctx"]
     if raw.get("profile") in PROFILES:
         s["profile"] = raw["profile"]
-    if s["profile"] == "cowork":
-        s["ctx"] = min(s["ctx"], 65536)   # what the model gets in this profile, also what the apps are told
     if raw.get("ubatch") in (512, 1024, 2048):
         s["ubatch"] = raw["ubatch"]
     if isinstance(raw.get("draft"), int) and 0 <= raw["draft"] <= 3:
@@ -153,6 +151,9 @@ def clean(raw):
         s[key] = float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= top else None
     limit = raw.get("max_output_tokens")
     s["max_output_tokens"] = limit if isinstance(limit, int) and not isinstance(limit, bool) and 0 <= limit <= 131072 else 0
+    if s["profile"] == "cowork":
+        s["ctx"] = min(s["ctx"], 65536)   # what the model gets in this profile, also what the apps are told
+        s["vision"] = False   # the picture reader keeps ~0.9 GB of RAM; Full brings it back
     return s
 
 

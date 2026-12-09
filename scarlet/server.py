@@ -42,6 +42,7 @@ import paths  # noqa: E402
 import settings  # noqa: E402
 import codexhome  # noqa: E402
 import tools  # noqa: E402  (web search, pages, memory, chat search, Python, shared folders)
+import browser  # noqa: E402  (the browser's live view)
 import compose  # noqa: E402  (the plan tool, @file mentions, slash commands)
 import gitops  # noqa: E402  (the review pane: diffs, line comments, commit, push, pull requests)
 import terminal  # noqa: E402  (shells in a task's folder for the terminal panel)
@@ -584,6 +585,34 @@ def image_url(path):
 FILE_TEXT = 40000   # characters of one attached file the model reads in the chat; the whole file is in its sandbox
 
 
+def browser_live():
+    """Live browsers (this server's and the workers' MCP ones): their state files; asking marks them as watched, so
+    they start sending frames and slow the cursor down to be seen."""
+    os.makedirs(browser.LIVE, exist_ok=True)
+    with open(browser.WATCHED, "a"):
+        os.utime(browser.WATCHED)
+    out = []
+    for name in os.listdir(browser.LIVE):
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(browser.LIVE, name)) as f:
+                state = json.load(f)
+            os.kill(int(state["pid"]), 0)
+        except ProcessLookupError:   # its process is gone: so are its files
+            for ext in (".json", ".jpg"):
+                try:
+                    os.remove(os.path.join(browser.LIVE, name[:-5] + ext))
+                except OSError:
+                    pass
+            continue
+        except (OSError, ValueError, KeyError):
+            continue
+        if state.get("open") or time.time() - state.get("time", 0) < 30:
+            out.append(state)
+    return sorted(out, key=lambda x: -x.get("time", 0))
+
+
 def engine_profile():
     try:
         with open(paths.ENGINE_CONF) as f:
@@ -1118,6 +1147,23 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"name": "Scarlet", "short_name": "Scarlet", "display": "standalone", "start_url": "/",
                                    "background_color": "#050505", "theme_color": "#050505",
                                    "icons": [{"src": "/icon.png", "sizes": "256x256", "type": "image/png"}]}, "application/manifest+json")
+        if path == "/browser/live":   # the browsers the model drives right now, for the app's browser pane
+            return self.send(200, {"browsers": browser_live()})
+        if path.startswith("/browser/frame/"):
+            name = path[len("/browser/frame/"):]
+            if not re.fullmatch(r"\d+\.jpg", name):
+                return self.send(404, {"error": "not found"})
+            try:
+                with open(os.path.join(browser.LIVE, name), "rb") as f:
+                    body = f.read()
+            except OSError:
+                return self.send(404, {"error": "no frame"})
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return self.wfile.write(body)
         if path.startswith("/term/"):   # a terminal's output since `after`, waiting up to `wait` seconds for more
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             try:

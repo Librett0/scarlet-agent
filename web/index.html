@@ -161,6 +161,7 @@
   .tbar .model { height: 30px; padding: 0 10px; margin-right: 2px; border-radius: 8px; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px;
     transition: background-color .15s var(--ease), color .15s var(--ease); }
   .tbar .model:hover { background: var(--card); color: var(--text); }
+  .tbar .fps { margin-right: 8px; font: 500 12px var(--mono); color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tbar .win { display: none; gap: 2px; margin-left: 8px; }
   body.native .tbar .win { display: flex; }
   .win button { width: 36px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--dim); transition: background-color .12s var(--ease), color .12s var(--ease); }
@@ -266,7 +267,14 @@
   .side .foot button span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .side .foot button:hover { background: var(--card); color: var(--dim); }
   /* the working mark (signature): a garnet arc turning wherever the model works; a still dot when it rests */
-  .dot.live { width: 10px; height: 10px; background: none; border: 1.5px solid rgba(var(--accent-rgb),.22); border-top-color: var(--accent); animation: turn .9s linear infinite; }
+  /* the working mark while the model thinks or uses tools: two small bodies circling each other, one swelling as the
+     other shrinks. Once it writes the answer the text itself is the sign of life, and the mark goes away */
+  .dot.live { position: relative; width: 13px; height: 13px; background: none; border: 0; border-radius: 0; animation: orbit 1.15s linear infinite; }
+  .dot.live::before, .dot.live::after { content: ""; position: absolute; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%;
+    background: var(--accent); animation: swell 1.15s ease-in-out infinite; }
+  .dot.live::before { left: 0; } .dot.live::after { right: 0; opacity: .6; animation-delay: -.575s; }
+  @keyframes orbit { to { transform: rotate(360deg); } }
+  @keyframes swell { 0%, 100% { transform: scale(1); } 50% { transform: scale(.45); } }
   @keyframes turn { to { transform: rotate(360deg); } }
   .dot.ok { background: #4cc38a; } .dot.wait { background: var(--accent); }
   /* right panel: the model, this chat or task, what runs in the background */
@@ -682,6 +690,32 @@
   .term .tc { background: var(--accent); color: #000; }
   .term:not(:focus) .tc { background: none; box-shadow: inset 0 0 0 1px var(--accent); color: inherit; }
   body.wide.term-open main { padding-bottom: calc(var(--th-px, 360px) + 24px); }
+  /* the browser pane (PC): the page the model drives, live, with its own cursor gliding to what it clicks */
+  .bpane { display: none; }
+  body.wide.bp-open:not(.embed) .bpane { display: flex; flex-direction: column; position: fixed; z-index: 6; top: var(--bar); bottom: var(--gap); border-radius: var(--zr); overflow: hidden;
+    background: var(--zone); box-shadow: var(--zone-shadow); animation: paneIn .55s var(--spring-soft) both; }
+  .bp-head { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 12px; flex: none; -webkit-user-select: none; user-select: none; }
+  .bp-url { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 8px; background: var(--card); color: var(--dim); font-size: 13px; }
+  .bp-url svg { width: 13px; height: 13px; flex: none; color: var(--faint); }
+  .bp-url span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bp-act { flex: none; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--faint); white-space: nowrap; }
+  .bp-act .morph { white-space: pre; }
+  .bp-stage { position: relative; flex: 1; min-height: 0; margin: 0 8px 8px; border-radius: calc(var(--zr) - 6px); overflow: hidden; background: #0a0a0b; }
+  .bp-stage img { position: absolute; left: 0; top: 0; display: block; border-radius: 0; transition: filter .3s var(--ease), opacity .3s var(--ease); }
+  .bpane.closed .bp-stage img { filter: grayscale(.6) brightness(.55); }
+  .bp-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); font-size: 14px; text-align: center; padding: 24px; }
+  .bp-cursor { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; opacity: 0; will-change: transform;
+    transition: transform .62s var(--spring-soft), opacity .25s var(--ease); }
+  .bp-cursor.on { opacity: 1; }
+  .bp-cursor svg { display: block; width: 22px; height: 22px; filter: drop-shadow(0 2px 6px rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(var(--accent-rgb),.45)); transform-origin: 3px 2px; transition: transform .14s var(--ease); }
+  .bp-cursor.press svg { transform: scale(.78); }
+  .bp-cursor span { position: absolute; left: 18px; top: 20px; padding: 2px 8px; border-radius: 6px; background: var(--wine); color: #fff; font: 600 11px/16px var(--sans); white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  .bp-ripple { position: absolute; z-index: 1; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; pointer-events: none;
+    border: 2px solid var(--accent); animation: bpRipple .6s var(--ease) forwards; }
+  @keyframes bpRipple { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+  .tb .live-dot { position: absolute; right: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .tb { position: relative; }
   /* appearance (Settings, Appearance): blur off, calm motion, the window tint, the answers' font and size, swatches */
   body.noblur *, body.noblur *::before, body.noblur *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   body.noblur .glass, body.noblur .cmenu, body.noblur .pal { background: var(--raised); }
@@ -711,6 +745,7 @@
   <span class="fill"></span>
   <button class="cmd" id="tbCmd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search chats, tasks and commands</span><kbd>Ctrl K</kbd></button>
   <button class="model" id="tbModel" title="The model"><span class="dot"></span><span id="tbModelText"></span></button>
+  <button class="tb" id="tbBrowser" aria-label="The model's browser" title="The model's browser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></button>
   <button class="tb" id="tbTerm" aria-label="Terminal" title="Terminal · Ctrl+`"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg></button>
   <button class="tb" id="tbInfo" aria-label="Details panel" title="Details · Ctrl+J"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
   <span class="win" id="tbWin">
@@ -780,6 +815,12 @@
   </footer>
 </div>
 <aside class="info" id="info" aria-label="Details"></aside>
+<aside class="bpane" id="bpane" aria-label="The model's browser">
+  <div class="bp-head"><div class="bp-url"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span id="bpUrl"></span></div>
+    <span class="bp-act" id="bpAct"></span><button class="iconbtn" id="bpClose" aria-label="Hide the browser" title="Hide the browser"></button></div>
+  <div class="bp-stage" id="bpStage"><img id="bpImg" alt=""><div class="bp-cursor" id="bpCursor"><svg viewBox="0 0 24 24"><path d="M4.2 2.6c-.5-.2-1 .3-.8.8l6.3 17.4c.2.6 1 .6 1.2 0l2.4-6.4c.1-.3.3-.5.6-.6l6.4-2.4c.6-.2.6-1 0-1.2z" fill="var(--accent)" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg><span>Scarlet</span></div>
+    <div class="bp-empty" id="bpEmpty">When the model opens a page, you see it here and watch its cursor</div></div>
+</aside>
 <div class="grip" id="sideGrip" title="Drag to resize"></div><div class="grip" id="infoGrip" title="Drag to resize"></div><div class="grip" id="paneGrip" title="Drag to resize"></div>
 <div class="drop" id="drop"><span>Open beside</span></div>
 <script src="/vendor/marked.min.js"></script>
@@ -1285,6 +1326,11 @@ const fromName = (f) => ({ "claude-code": "Claude Code", "codex-mcp-client": "Co
 const OPEN_PROJECTS = new Set(JSON.parse((() => { try { return localStorage.getItem("openProjects") || "[]"; } catch (e) { return "[]"; } })()));
 const short = (t) => { const s = Math.max(0, Date.now() / 1000 - (t || 0)); return s < 3600 ? Math.max(1, Math.round(s / 60)) + "m" : s < 86400 ? Math.round(s / 3600) + "h" : Math.round(s / 86400) + "d"; };
 const isWorkerThread = (t) => String(t.name || "").startsWith("Worker:") || String(t.cwd || "").includes("/scarlet/workers/wt/");
+// the open plain chat is writing its answer (text arrives, no tool running): no working mark then
+function writingNow() {
+  const m = S.plain && (S.plain.messages || []).slice(-1)[0];
+  return !!(m && m.role === "assistant" && m.content && !(m.steps || []).some((x) => x.status === "run"));
+}
 function srow(key, sig, on, mark, title, meta, onclick, sub, menu, route) {
   return { key, sig: sig + on, build: () => { const b = el("button", { class: "srow press" + (on ? " on" : "") + (sub ? " sub" : ""), onclick, draggable: route ? "true" : null, "data-route": route || null },
     [el("span", { class: "mk" }, mark ? [mark] : []), el("span", { class: "t", text: title }), meta ? el("small", { text: meta }) : null]);
@@ -1305,7 +1351,7 @@ function sideRows(q) {
   }
   if (S.tab === "chat") {
     for (const c of S.plainList.filter((c) => match(c.title) || match(c.preview))) {
-      const on = S.view === "plain" && S.plain && S.plain.id === c.id, live = on && S.streaming;
+      const on = S.view === "plain" && S.plain && S.plain.id === c.id, live = on && S.streaming && !writingNow();
       rows.push(srow("p" + c.id, c.title + c.updated + live, on, live ? el("span", { class: "dot live" }) : null, c.title || "Chat", short(c.updated), () => openPlain(c.id), false, (x, y) => chatCtx(c.id, c.title, x, y), "#chat/" + c.id));
     }
     if (!rows.length) rows.push({ key: "pe" + S.plainListed, sig: "", build: () => el("div", { class: "empty", text: S.plainListed ? (q ? "Nothing found" : "No chats yet") : "Loading" }) });
@@ -1616,12 +1662,14 @@ async function sendPlain(text, again) {
   loadPlainList();
 }
 function applyEvent(chat, answer, e) {
+  const writing = writingNow();
   if (e.id) { const fresh = !chat.id; chat.id = e.id; chat.title = e.title; if (S.plain === chat) { setTitle(e.title); if (fresh) history.replaceState(null, "", "#chat/" + e.id); } }
   if (e.think) answer.thinking += e.think;
   if (e.tool) { (answer.steps = answer.steps || []).push({ ...e.tool, status: "run" }); tick(); }
   if (e.tool_done) { const st = (answer.steps || []).find((x) => x.id === e.tool_done.id); if (st) Object.assign(st, e.tool_done, { status: "done" }); }
   if (e.text) answer.content += e.text;
   if (e.error) answer.error = e.error;
+  if (WIDE.matches && writing !== writingNow()) renderRows();   // the row's working mark goes as writing starts, back for a tool
   if (e.done) { answer.stats = e.done; answer.stopped = e.stopped; }
   if (e.done || e.tool_done) renderInfo();
   if (S.plain === chat) repaintPlain();
@@ -2311,9 +2359,12 @@ function layout() {
   b.style.setProperty("--side", LAY.side + "px"); b.style.setProperty("--info", LAY.info + "px");
   const left = rail + (sideOn ? LAY.side + gap : 0), right = gap + (infoOn ? LAY.info + gap : 0);
   const free = innerWidth - left - right, paneW = LAY.split ? Math.max(360, Math.min(free - 380, LAY.pane || Math.round(free / 2))) : 0;
-  document.querySelector(".app").style.marginRight = (right + (LAY.split ? paneW + gap : 0)) + "px";
+  const bpW = b.classList.contains("bp-open") ? Math.max(380, Math.min(free - paneW - 380, Math.round((free - paneW) * 0.5))) : 0;
+  const bp = $("bpane"); bp.style.right = right + "px"; bp.style.width = bpW + "px";
+  document.querySelector(".app").style.marginRight = (right + (LAY.split ? paneW + gap : 0) + (bpW ? bpW + gap : 0)) + "px";
+  if (bpW) requestAnimationFrame(bpPlace);
   document.querySelector(".app").style.marginLeft = left + "px";
-  const pane = $("pane2"); if (pane) { pane.style.right = right + "px"; pane.style.width = paneW + "px"; }
+  const pane = $("pane2"); if (pane) { pane.style.right = (right + (bpW ? bpW + gap : 0)) + "px"; pane.style.width = paneW + "px"; }
   $("sideGrip").style.left = (rail + LAY.side + gap / 2 - 5) + "px";
   $("infoGrip").style.right = (gap + LAY.info + gap / 2 - 5) + "px";
   $("paneGrip").style.right = (right + paneW + gap / 2 - 5) + "px";
@@ -2467,7 +2518,7 @@ async function settingsPage(section) {
     tog(st.auto_load, "Load on send", "A message, a worker or another AI loads it when needed, not while a game runs", async (v) => ok(await api("/scarlet-settings", { auto_load: v })) && (S.settings.auto_load = v, true)),
     tog(st.browser !== false, "Browser", "The model may open pages in its own browser, click, type and read them. It starts when needed (about 600 MB) and closes after 5 idle minutes",
       async (v) => ok(await api("/scarlet-settings", { browser: v })) && (S.settings.browser = v, true)),
-    row("Memory", "Full keeps the whole model in RAM, the fastest. Cowork pins only what it uses, 64k context, so the computer stays free to work beside it. Applies at the next load",
+    row("Memory", "Full keeps the whole model in RAM, the fastest. Cowork pins only what it uses, 64k context, no pictures, so the computer stays free to work beside it. Applies at the next load",
       choice([["full", "Full"], ["cowork", "Cowork"]], S.profile || "full", async (v) => { const r = await api("/engine-profile", { profile: v }); if (!ok(r)) return; S.profile = v;
         if (r.reload) ctxMenu(innerWidth / 2 - 120, innerHeight / 2, [[ICONS.retry, "Reload the model now", async () => { await setEngine("unload"); const t = setInterval(() => { if (S.engine === "off") { clearInterval(t); setEngine("load"); } }, 1500); }], [ICONS.close, "Later", () => {}]]); })),
     row("Unload when idle", "Gives the memory back after the model sat unused", choice([[10, "10 min"], [20, "20 min"], [60, "1 h"], [0, "Never"]], st.idle_unload_min,
@@ -2538,6 +2589,10 @@ async function settingsPage(section) {
 const NATIVE = !EMBED && !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.scarlet);
 const win = (msg) => { if (NATIVE) window.webkit.messageHandlers.scarlet.postMessage(JSON.stringify(msg)); };
 if (NATIVE) { document.body.classList.add("native"); win({ do: "state" }); }
+// how smoothly this window draws: two seconds of frames after the start, for the window's log
+if (NATIVE) setTimeout(() => { const t = []; let last = performance.now(); const step = (now) => { t.push(now - last); last = now;
+  if (t.length < 240 && now - t[0] < 4000) requestAnimationFrame(step); else { const s = t.slice(5), sum = s.reduce((a, b) => a + b, 0);
+    win({ do: "fps", fps: Math.round(1000 * s.length / sum), worst: Math.round(Math.max(...s)) }); } }; requestAnimationFrame(step); }, 2500);
 window.scarletWindow = (st) => { document.body.classList.toggle("maxed", !!st.maximized); document.body.classList.toggle("native", NATIVE && st.frameless !== false); };
 // an empty part of the bar moves the window once the pointer travels (so a double click still maximises)
 let barPress = null;
@@ -2556,6 +2611,16 @@ $("tbFwd").onclick = () => history.forward();
 $("tbSide").onclick = () => toggleSide();
 $("tbInfo").onclick = () => toggleInfo();
 $("tbCmd").onclick = () => palette();
+// frames a second, live in the title bar (Ctrl+Shift+F): what this window really draws on this monitor
+let fpsOn = false;
+function toggleFps() {
+  fpsOn = !fpsOn; let node = $("tbFps");
+  if (!fpsOn) { if (node) node.remove(); return; }
+  node = el("span", { id: "tbFps", class: "fps" }); $("tbModel").before(node);
+  const times = []; const step = (now) => { if (!fpsOn) return; times.push(now); while (times.length && now - times[0] > 1000) times.shift();
+    const gaps = times.slice(1).map((t, i) => t - times[i]); node.textContent = times.length + " fps · worst " + Math.round(Math.max(0, ...gaps)) + " ms"; requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
 function paintBar() {
   if (!WIDE.matches || EMBED) return;
   morph($("tbCrumb"), S.view === "settings" ? "Settings" : S.view === "review" ? "Review" : TAB_TITLE[S.tab] || "");
@@ -2755,6 +2820,67 @@ $("tpHead").addEventListener("pointerdown", (e) => {   // drag the head to make 
   $("tpHead").addEventListener("pointermove", move); $("tpHead").addEventListener("pointerup", up);
 });
 
+// ---- the model's browser, live (PC): frames of the page it drives and its cursor --------------------------------
+const BP = { state: null, frame: -1, clicks: 0, dismissed: 0, timer: 0, imgW: 1280, imgH: 800 };
+$("bpClose").replaceChildren(ico(ICONS.close));
+function toggleBrowser(force) {
+  const open = force != null ? force : !document.body.classList.contains("bp-open");
+  if (!open && BP.state) BP.dismissed = BP.state.time || Date.now() / 1000;   // closed by hand: it stays closed for this run
+  document.body.classList.toggle("bp-open", open); $("tbBrowser").setAttribute("aria-pressed", String(open)); layout(); bpPoll();
+}
+$("bpClose").onclick = () => toggleBrowser(false);
+$("tbBrowser").onclick = () => toggleBrowser();
+// where the frame sits in the stage (fit, top aligned) and where a page point lands on screen
+function bpPlace() {
+  const stage = $("bpStage"), img = $("bpImg"), W = stage.clientWidth, H = stage.clientHeight;
+  if (!W || !H) return;
+  const k = Math.min(W / BP.imgW, H / BP.imgH), w = Math.round(BP.imgW * k), h = Math.round(BP.imgH * k);
+  BP.k = k; BP.ox = Math.round((W - w) / 2); BP.oy = 0;
+  img.style.width = w + "px"; img.style.height = h + "px"; img.style.left = BP.ox + "px";
+  const p = BP.state && BP.state.pointer; if (p) moveCursor(p, true);
+}
+function moveCursor(p, instant) {
+  const c = $("bpCursor"), x = BP.ox + p.x * BP.k, y = BP.oy + p.y * BP.k;
+  if (instant) { c.style.transition = "none"; c.style.transform = `translate(${x - 3}px, ${y - 2}px)`; void c.offsetWidth; c.style.transition = ""; }
+  else c.style.transform = `translate(${x - 3}px, ${y - 2}px)`;
+  c.classList.add("on"); BP.at = { x, y };
+}
+function clickPulse() {
+  const c = $("bpCursor"), at = BP.at; if (!at) return;
+  c.classList.add("press"); setTimeout(() => c.classList.remove("press"), 140);
+  const r = el("span", { class: "bp-ripple" }); r.style.left = at.x + "px"; r.style.top = at.y + "px"; $("bpStage").append(r); setTimeout(() => r.remove(), 650);
+}
+async function bpPoll() {
+  clearTimeout(BP.timer);
+  if (!WIDE.matches || EMBED) return;
+  const open = document.body.classList.contains("bp-open");
+  if (!document.hidden) {
+    const r = await api("/browser/live");
+    const st = (r.browsers || [])[0] || null, wasOpen = BP.state && BP.state.open;
+    const tb = $("tbBrowser"); let dot = tb.querySelector(".live-dot");
+    if (st && st.open && !dot) tb.append(el("span", { class: "live-dot" })); else if (!(st && st.open) && dot) dot.remove();
+    if (st && st.open && !open && st.time > BP.dismissed && !wasOpen) toggleBrowser(true);   // the model started browsing: show it
+    if (st) bpShow(st);
+  }
+  BP.timer = setTimeout(bpPoll, document.body.classList.contains("bp-open") ? 250 : 1500);
+}
+function bpShow(st) {
+  const prev = BP.state; BP.state = st;
+  $("bpane").classList.toggle("closed", !st.open);
+  $("bpEmpty").style.display = st.frame > 0 ? "none" : "";
+  $("bpUrl").textContent = String(st.url || "").replace(/^https?:\/\//, "").replace(/\/$/, "") || "about:blank";
+  morph($("bpAct"), st.open ? (st.action || "Browsing") : "Closed");
+  if (st.frame !== BP.frame && st.frame > 0) {   // a new frame: swap when it has loaded, so it never flashes
+    BP.frame = st.frame; const next = new Image();
+    next.onload = () => { BP.imgW = st.width || next.naturalWidth; BP.imgH = st.height || next.naturalHeight; $("bpImg").src = next.src; bpPlace(); };
+    next.src = "/browser/frame/" + st.pid + ".jpg?f=" + st.frame;
+  }
+  if (st.pointer && (!prev || !prev.pointer || prev.pointer.x !== st.pointer.x || prev.pointer.y !== st.pointer.y)) moveCursor(st.pointer, !prev || !$("bpCursor").classList.contains("on"));
+  if (prev && st.clicks > (prev.clicks || 0)) setTimeout(clickPulse, 40);
+  if (!st.open) $("bpCursor").classList.remove("on");
+}
+if (WIDE.matches && !EMBED) setTimeout(bpPoll, 1200);
+
 // ---- completion in the composer (plain chats): /commands at the start, @files from the shared folders ------------
 const SG = { node: null, items: [], at: 0, token: null, seq: 0, timer: 0 };
 function sgToken() {
@@ -2794,7 +2920,7 @@ $("input").addEventListener("blur", () => setTimeout(sgClose, 120));
 // ---- keys (the PC window) -------------------------------------------------------------------------------
 // Enter sends and Shift+Enter breaks the line where there is a keyboard; on a touch phone Enter stays a new line.
 const KEYS = [["Enter", "Send (Shift+Enter: new line)"], ["Ctrl+Enter", "Send, always"], ["Esc", "Stop the answer or the worker, close a dialog"],
-  ["Ctrl+K", "Search chats, tasks and commands"], ["Ctrl+Shift+O", "New chat or task"], ["Alt+1 / 2 / 3", "Chat, Agent, Workers"], ["Alt+Left / Right", "Back and forward"], ["Ctrl+B", "Hide or show the sidebar"], ["Ctrl+J", "The details panel"], ["Ctrl+`", "The terminal"], ["Ctrl+/", "These keys"]];
+  ["Ctrl+K", "Search chats, tasks and commands"], ["Ctrl+Shift+O", "New chat or task"], ["Alt+1 / 2 / 3", "Chat, Agent, Workers"], ["Alt+Left / Right", "Back and forward"], ["Ctrl+B", "Hide or show the sidebar"], ["Ctrl+J", "The details panel"], ["Ctrl+`", "The terminal"], ["Ctrl+Shift+F", "Frames a second, in the title bar"], ["Ctrl+/", "These keys"]];
 const touchOnly = matchMedia("(hover: none) and (pointer: coarse)").matches;
 $("input").addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.isComposing) return;
@@ -2817,6 +2943,7 @@ document.addEventListener("keydown", (e) => {
   if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); return history.forward(); }
   if (e.altKey && ["1", "2", "3"].includes(e.key)) { e.preventDefault(); return pickTab(["chat", "agent", "workers"][+e.key - 1]); }
   if (mod && e.key.toLowerCase() === "j") { e.preventDefault(); return toggleInfo(); }
+  if (mod && e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); return toggleFps(); }
   if (mod && (e.key === "`" || e.code === "Backquote") && WIDE.matches && !EMBED) { e.preventDefault(); return toggleTerm(); }
   if (mod && e.key.toLowerCase() === "b") { e.preventDefault(); return toggleSide(); }
   if (mod && e.key === "/") { e.preventDefault(); return showKeys(); }

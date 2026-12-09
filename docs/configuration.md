@@ -58,7 +58,8 @@ Paths and names (all optional; `~` is expanded; nothing is guessed except the bi
 #### Memory profiles
 
 `full` keeps the whole model resident in RAM. `cowork` is for working beside the model: Strata pins only the experts in
-use (`STRATA_PIN_BY_NEED=1`, the rest is read from the SSD when needed), the context is 64k and its memory 4-bit.
+use (`STRATA_PIN_BY_NEED=1`, the rest is read from the SSD when needed), the context is 64k and its memory 4-bit,
+and the picture reader is off.
 Measured on the reference machine (Qwen4 35B-A3B IQ4_XS, 32 GB RAM, RTX 3070 8 GB; one 500-token answer without
 thinking, after a warm-up):
 
@@ -69,6 +70,9 @@ thinking, after a warm-up):
 | generation | 64 tok/s | 66 tok/s |
 | prompt reading | 92-103 tok/s | 99-113 tok/s |
 | context | 256k | 64k |
+| picture reader (screenshots, photos) | on, ~0.9 GB more | off |
+
+The first rows were measured with the picture reader on in both; Cowork now also turns it off.
 
 ### `github.json`
 
@@ -109,6 +113,7 @@ The run config written by `strata launch`; referenced by `strata_profile`.
 
 | Variable | Meaning |
 |---|---|
+| `SCARLET_CHART_FONTS` | a folder of TTF fonts the Python sandbox's charts can use (default `~/.local/share/fonts/scarlet`) |
 | `SCARLET_CONFIG`, `SCARLET_DATA`, `SCARLET_CACHE`, `SCARLET_STATE` | move the four places |
 | `SCARLET_CHATS`, `SCARLET_MEMORY`, `SCARLET_UPLOADS`, `SCARLET_SANDBOX`, `SCARLET_WORKERS`, `SCARLET_FOLDERS`, `SCARLET_GITHUB_CONF`, `SCARLET_ENGINE_CONF`, `SCARLET_SCHEDULES` | move one thing |
 | `SCARLET_PORT` (8087), `SCARLET_ENGINE_URL` (`http://127.0.0.1:8086`), `SCARLET_MODEL_PORT` (8085) | ports and addresses |

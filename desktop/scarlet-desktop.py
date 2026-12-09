@@ -25,7 +25,11 @@ import sys
 # display without a GPU ended the window with a Wayland protocol error), bin/scarlet restarts the window with
 # SCARLET_SAFE_RENDER=1 and remembers it in desktop.json ("safe_render"); the shared-memory path draws the same page.
 if os.environ.get("SCARLET_SAFE_RENDER") == "1":
-    os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+    # still drawn on the GPU (Skia in the web process); only the finished frames reach the window through shared
+    # memory instead of dmabuf, which NVIDIA's Wayland driver refused (error 71). Turning the dmabuf renderer off
+    # altogether, as before, painted on the processor: the lag on a 260 Hz screen.
+    os.environ.setdefault("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1")
+    os.environ.setdefault("SCARLET_RENDER", "gpu, frames through shared memory")
 
 import gi
 
@@ -93,6 +97,13 @@ def build_webview():
     webview.set_background_color(background)  # no white flash before the page paints
     settings = webview.get_settings()
     settings.set_user_agent((settings.get_user_agent() or "") + " ScarletDesktop/1.0")
+    # WebKit draws pages at about 60 frames a second by default, whatever the monitor does: on a 260 Hz screen every
+    # animation and scroll looked choppy next to other apps. Off, it follows the display's refresh rate.
+    features = WebKit2.Settings.get_all_features()
+    for i in range(features.get_length()):
+        feature = features.get(i)
+        if feature.get_identifier() == "PreferPageRenderingUpdatesNear60FPS":
+            settings.set_feature_enabled(feature, False)
     return webview
 
 
@@ -191,6 +202,17 @@ class ScarletApp(Gtk.Application):
             window.close()
         elif do == "state":
             self._tell_state()
+        elif do == "fps":   # the page's own frame measurement at start, for the log (lag on fast monitors)
+            print(f"frames: {message.get('fps')} fps, worst {message.get('worst')} ms, monitor {self._refresh()} Hz, "
+                  f"render {os.environ.get('SCARLET_RENDER', 'gpu')}", flush=True)
+
+    def _refresh(self):
+        try:
+            gdk = self.window.get_window()
+            monitor = Gdk.Display.get_default().get_monitor_at_window(gdk)
+            return round(monitor.get_refresh_rate() / 1000)
+        except (AttributeError, TypeError):
+            return 0
 
     def _pointer(self):
         seat = Gdk.Display.get_default().get_default_seat()

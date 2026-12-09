@@ -29,9 +29,12 @@ case "${1:-status}" in
     up "$url/state" || start
     conf="$HOME/.config/scarlet/desktop.json"
     # The GPU path first; a window that dies within 5 s is started again on the safe path, which is remembered.
+    # GTK 4 + WebKitGTK 6.0 when installed (it follows the monitor's refresh rate), the GTK 3 window otherwise
+    window="$root/desktop/scarlet-desktop.py"
+    python3 -c 'import gi; gi.require_version("WebKit", "6.0")' 2>/dev/null && window="$root/desktop/scarlet-gtk4.py"
     ( safe=$(python3 -c 'import json,sys; print(1 if json.load(open(sys.argv[1])).get("safe_render") else 0)' "$conf" 2>/dev/null || echo 0)
       started=$(date +%s)
-      SCARLET_SAFE_RENDER=$safe python3 "$root/desktop/scarlet-desktop.py" >"$logs/desktop.log" 2>&1 </dev/null
+      SCARLET_SAFE_RENDER=$safe python3 "$window" >"$logs/desktop.log" 2>&1 </dev/null
       code=$?
       if [ "$safe" = 0 ] && [ $code -ne 0 ] && [ $(( $(date +%s) - started )) -lt 5 ]; then
         python3 - "$conf" <<'EOPY'
@@ -45,7 +48,7 @@ d["safe_render"] = True
 os.makedirs(os.path.dirname(p), exist_ok=True)
 json.dump(d, open(p, "w"))
 EOPY
-        SCARLET_SAFE_RENDER=1 python3 "$root/desktop/scarlet-desktop.py" >>"$logs/desktop.log" 2>&1 </dev/null
+        SCARLET_SAFE_RENDER=1 python3 "$window" >>"$logs/desktop.log" 2>&1 </dev/null
       fi ) </dev/null >/dev/null 2>&1 &
     ;;
   restart)   # the server only: the model stays as it is

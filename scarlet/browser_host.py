@@ -23,7 +23,8 @@ import gi  # noqa: E402
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("WebKit2", "4.1")
-from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, WebKit2  # noqa: E402
 import paths  # noqa: E402
 
 WIDTH, HEIGHT = 1280, 800
@@ -356,6 +357,47 @@ class Host:
                 done({"path": path, "width": width, "height": height, **self.page_state()})
             except Exception as error:
                 done(error=f"screenshot failed: {error}")
+        self.view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, finished, None)
+
+    def cmd_point(self, c, done):
+        """Where element [ref] is (its centre, in page pixels of the 1280x800 view), after scrolling it into view:
+        the live view moves the AI cursor there before the action."""
+        try:
+            ref = int(c.get("ref"))
+        except (TypeError, ValueError):
+            return done(error="ref must be a number")
+        source = ("(() => { const S = window.__scarlet; const el = S && S.els[%d - 1]; if (!el || !el.isConnected) return '';"
+                  " el.scrollIntoView({block:'center', inline:'center'}); const r = el.getBoundingClientRect();"
+                  " return JSON.stringify({x: Math.round(r.left + Math.min(r.width / 2, 160)), y: Math.round(r.top + r.height / 2),"
+                  " w: innerWidth, h: innerHeight}); })()" % ref)
+        self.script(source, lambda t: done(json.loads(t) if t else {"x": None}), lambda m: done({"x": None}))
+
+    def cmd_frame(self, c, done):
+        """The visible page as a small JPEG for the live view (the user watching the agent): CACHE/browser/live."""
+        path = str(c.get("path") or "")
+
+        def finished(view, result, _):
+            try:
+                surface = view.get_snapshot_finish(result)
+                import cairo
+                width, height = surface.get_width(), surface.get_height()
+                k = min(1.0, WIDTH / width)   # a scaled display doubles the pixels; the view shows it at most this wide
+                w, h = int(width * k), int(height * k)
+                flat = cairo.ImageSurface(cairo.FORMAT_RGB24, w, h)   # JPEG has no alpha: paint onto an opaque surface
+                ctx = cairo.Context(flat)
+                ctx.set_source_rgb(1, 1, 1)
+                ctx.paint()
+                ctx.scale(k, k)
+                ctx.set_source_surface(surface, 0, 0)
+                ctx.get_source().set_filter(cairo.FILTER_GOOD)
+                ctx.paint()
+                flat.flush()
+                pixbuf = Gdk.pixbuf_get_from_surface(flat, 0, 0, w, h)
+                pixbuf.savev(path + ".tmp", "jpeg", ["quality"], ["78"])
+                os.replace(path + ".tmp", path)
+                done({"path": path, "width": pixbuf.get_width(), "height": pixbuf.get_height(), **self.page_state()})
+            except Exception as error:
+                done(error=f"frame failed: {error}")
         self.view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, finished, None)
 
     def cmd_close(self, c, done):

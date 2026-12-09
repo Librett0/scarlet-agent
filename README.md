@@ -72,5 +72,5 @@ Run the tests: `SCARLET_OFFLINE=1 python3 -m unittest discover -s tests -q`.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The files in `web/vendor/` are third-party (highlight.js, marked, DOMPurify, Chart.js
-and fonts) under their own licenses.
+MIT, see [LICENSE](LICENSE). The files in `web/vendor/` are other projects' work under their own licenses (BSD,
+MIT, Apache 2.0, SIL Open Font License); [web/vendor/THIRD-PARTY.md](web/vendor/THIRD-PARTY.md) lists each one.
