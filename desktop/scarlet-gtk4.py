@@ -21,6 +21,16 @@ if os.environ.get("SCARLET_SAFE_RENDER") == "1":
     os.environ.setdefault("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1")
     os.environ.setdefault("SCARLET_RENDER", "gpu, frames through shared memory")
 
+# the vblank shim (bin/scarlet) is already loaded into this process; WebKit's helper processes run sandboxed where
+# its path does not exist and do not need it
+if "vblank-shim" in os.environ.get("LD_PRELOAD", ""):
+    os.environ["LD_PRELOAD"] = ":".join(p for p in os.environ["LD_PRELOAD"].split(":") if "vblank-shim" not in p)
+    if not os.environ["LD_PRELOAD"]:
+        del os.environ["LD_PRELOAD"]
+
+# GTK's GL renderer: on NVIDIA it held 260 fps where the Vulkan one dropped frames, and keeps ~13 MB less
+os.environ.setdefault("GSK_RENDERER", "gl")
+
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -70,7 +80,13 @@ def launch_browser(uri):
 
 
 def build_webview():
-    context = WebKit.WebContext.get_default()
+    # the page's process drops its caches when it passes 300 MB (above half that, gently); it is never killed for it
+    pressure = WebKit.MemoryPressureSettings.new()
+    pressure.set_memory_limit(300)
+    pressure.set_strict_threshold(0.8)          # before the conservative one, which must stay below it
+    pressure.set_conservative_threshold(0.5)
+    pressure.set_kill_threshold(0)
+    context = WebKit.WebContext(memory_pressure_settings=pressure)
     context.set_cache_model(WebKit.CacheModel.DOCUMENT_VIEWER)   # little memory for a page that is not browsed deep
     webview = WebKit.WebView(web_context=context)
     settings = webview.get_settings()
@@ -171,7 +187,7 @@ class ScarletApp(Gtk.Application):
         elif do == "state":
             self._tell_state()
         elif do == "fps":   # the page's frame measurement at start, for the log
-            print(f"frames: {message.get('fps')} fps, worst {message.get('worst')} ms, monitor {self._refresh()} Hz, "
+            print(f"frames: {message.get('fps')} fps, median {message.get('median')} ms, worst {message.get('worst')} ms, monitor {self._refresh()} Hz, "
                   f"render gtk4 {os.environ.get('SCARLET_RENDER', 'gpu')}", flush=True)
 
     def _refresh(self):

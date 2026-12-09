@@ -43,7 +43,8 @@ panels, and defaults tuned for the author's hardware. Issues and pull requests a
   with a tool-calling model. The defaults assume a 35B mixture-of-experts model in 4-bit on a GPU with 8 GB and
   about 32 GB of RAM; smaller models work with a smaller context.
 - [Codex CLI](https://github.com/openai/codex) for the agent and workers.
-- Optional: WebKitGTK 4.1 and PyGObject for the PC window, Tailscale for the phone, `uv` for the Python sandbox
+- Optional: WebKitGTK 6.0 (GTK 4; 4.1 with GTK 3 also works, at 60 fps) and PyGObject for the PC window, a C compiler
+  for its 12 KB vblank shim, Tailscale for the phone, `uv` for the Python sandbox
   environment, `bubblewrap` for the sandbox, `gh` for GitHub tools.
 
 ## Quick start

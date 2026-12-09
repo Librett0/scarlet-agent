@@ -2590,9 +2590,10 @@ const NATIVE = !EMBED && !!(window.webkit && window.webkit.messageHandlers && wi
 const win = (msg) => { if (NATIVE) window.webkit.messageHandlers.scarlet.postMessage(JSON.stringify(msg)); };
 if (NATIVE) { document.body.classList.add("native"); win({ do: "state" }); }
 // how smoothly this window draws: two seconds of frames after the start, for the window's log
-if (NATIVE) setTimeout(() => { const t = []; let last = performance.now(); const step = (now) => { t.push(now - last); last = now;
-  if (t.length < 240 && now - t[0] < 4000) requestAnimationFrame(step); else { const s = t.slice(5), sum = s.reduce((a, b) => a + b, 0);
-    win({ do: "fps", fps: Math.round(1000 * s.length / sum), worst: Math.round(Math.max(...s)) }); } }; requestAnimationFrame(step); }, 2500);
+function measureFrames() { const t = []; let last = performance.now(); const step = (now) => { t.push(now - last); last = now;
+  if (t.length < 600 && t.reduce((a, b) => a + b, 0) < 3000) requestAnimationFrame(step); else { const s = t.slice(5), sum = s.reduce((a, b) => a + b, 0);
+    win({ do: "fps", fps: Math.round(1000 * s.length / sum), worst: Math.round(Math.max(...s)), median: s.slice().sort((a, b) => a - b)[s.length >> 1].toFixed(1) }); } }; requestAnimationFrame(step); }
+if (NATIVE) { setTimeout(measureFrames, 2500); setTimeout(measureFrames, 9000); }   // after the start, and once it has settled
 window.scarletWindow = (st) => { document.body.classList.toggle("maxed", !!st.maximized); document.body.classList.toggle("native", NATIVE && st.frameless !== false); };
 // an empty part of the bar moves the window once the pointer travels (so a double click still maximises)
 let barPress = null;

@@ -32,6 +32,14 @@ case "${1:-status}" in
     # GTK 4 + WebKitGTK 6.0 when installed (it follows the monitor's refresh rate), the GTK 3 window otherwise
     window="$root/desktop/scarlet-desktop.py"
     python3 -c 'import gi; gi.require_version("WebKit", "6.0")' 2>/dev/null && window="$root/desktop/scarlet-gtk4.py"
+    # WebKit paces frames by the display's vblank; where the driver refuses it to apps (NVIDIA) it falls back to 60 Hz.
+    # A 12 KB shim (desktop/vblank-shim.c) answers from the monitor's own mode instead; built once, loaded only here.
+    shim="$HOME/.cache/scarlet/vblank-shim.so"
+    if [ ! -e "$shim" ] || [ "$root/desktop/vblank-shim.c" -nt "$shim" ]; then
+      mkdir -p "$(dirname "$shim")"
+      cc -O2 -shared -fPIC -o "$shim" "$root/desktop/vblank-shim.c" -ldl 2>/dev/null || rm -f "$shim"
+    fi
+    [ -e "$shim" ] && export LD_PRELOAD="$shim${LD_PRELOAD:+:$LD_PRELOAD}"
     ( safe=$(python3 -c 'import json,sys; print(1 if json.load(open(sys.argv[1])).get("safe_render") else 0)' "$conf" 2>/dev/null || echo 0)
       started=$(date +%s)
       SCARLET_SAFE_RENDER=$safe python3 "$window" >"$logs/desktop.log" 2>&1 </dev/null

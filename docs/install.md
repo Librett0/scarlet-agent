@@ -7,11 +7,16 @@ The commands below use dnf package names; on Debian or Ubuntu use the equivalent
 ## 1. System packages
 
     sudo dnf install python3 git curl bubblewrap ripgrep
-    sudo dnf install python3-gobject webkit2gtk4.1      # only for the PC window (`scarlet app`)
+    sudo dnf install python3-gobject webkitgtk6.0       # only for the PC window (`scarlet app`)
     sudo dnf install gh                                  # only for the GitHub tools
 
 Python 3.12 or newer is required (`python3 --version`). The Scarlet server itself uses only the standard library.
-The PC window needs WebKitGTK **4.1** (the `WebKit2` 4.1 typelib) and GTK 3 through PyGObject.
+The PC window runs on WebKitGTK **6.0** with GTK 4 (`desktop/scarlet-gtk4.py`) and falls back to WebKitGTK 4.1
+with GTK 3 (`desktop/scarlet-desktop.py`) when 6.0 is missing. WebKit paces animations by the display's vblank; where
+the graphics driver does not give that to applications (NVIDIA's), it falls back to 60 frames a second whatever the
+monitor does. `scarlet app` then builds `desktop/vblank-shim.c` once with the system C compiler (no headers needed)
+and loads it into the window only: it answers WebKit's vblank wait from the monitor's own mode, so a 260 Hz monitor
+gets 260 frames. Measured on the reference machine: 260 fps, about 290 MB for the whole window.
 
 ## 2. Codex CLI
 
