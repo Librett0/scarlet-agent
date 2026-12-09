@@ -4,7 +4,7 @@ Why a second window: under GTK 3, WebKit cannot learn which connector a monitor 
 falls back to a 60 Hz timer, so a 260 Hz monitor sees every animation at 60 frames. GTK 4 names the connector
 (gdk_monitor_get_connector) and WebKit follows the monitor's refresh rate. The memory is the same (a few hundred
 MB), unlike a Chromium-based window. `scarlet app` starts this one when WebKitGTK 6.0 is installed
-(Fedora: webkitgtk6.0), the GTK 3 window otherwise.
+(the webkitgtk6.0 package), the GTK 3 window otherwise.
 
 The page draws its own title bar and asks the window, through the "scarlet" script message handler, to move,
 resize, minimise, maximise or close; the window answers with window.scarletWindow({maximized, frameless}).
