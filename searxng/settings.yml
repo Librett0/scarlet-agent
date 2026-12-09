@@ -1,0 +1,21 @@
+# SearXNG for the local harness (tools.py): started by tools.py on the first search, stopped after 10 idle minutes.
+use_default_settings:
+  engines:
+    keep_only: [google, bing, duckduckgo, brave, startpage, mojeek, wikipedia]
+general:
+  instance_name: "local"
+  debug: false
+server:
+  bind_address: "127.0.0.1"
+  port: 8888
+  secret_key: "@SECRET@"   # replaced by a random key (~/.local/share/scarlet/searx.secret) when SearXNG starts
+  limiter: false
+  public_instance: false
+  image_proxy: false
+search:
+  safe_search: 0
+  autocomplete: ""
+  formats: [html, json]
+outgoing:
+  request_timeout: 4.0
+  max_request_timeout: 8.0

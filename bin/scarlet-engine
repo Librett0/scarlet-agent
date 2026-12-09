@@ -1,0 +1,15 @@
+#!/bin/sh
+# Scarlet's engine: the model manager (engine/manager.py), which runs the model server and the Codex proxy.
+#   http://127.0.0.1:8085/v1   the model server itself (Strata or llama.cpp; ~/.config/scarlet/engine.json)
+#   http://127.0.0.1:8086/v1   the same model for Codex, through engine/codexproxy.py
+#   http://127.0.0.1:8086/     the engine panel
+# Started on demand by the Scarlet server (load in the app) or `scarlet load`; never at login.
+# Where the model and its server are is set in ~/.config/scarlet/engine.json (docs/configuration.md).
+# Reference measurement (RTX 3070 8 GB, 32 GB RAM, Strata, a 35B mixture-of-experts model at 4 bits, 256k context):
+#   reads prompts at ~1,100 tok/s, writes 60-80 tok/s, ~7.3 GB of VRAM, ~23-24 GB of RAM; warm load ~40 s.
+set -e
+here="$(dirname "$(readlink -f "$0")")"
+mkdir -p "$HOME/.local/state/scarlet"
+mem_max="${SCARLET_ENGINE_MEM_MAX:-28G}"   # hard cap, so a runaway server dies instead of the PC
+exec systemd-run --user --scope --quiet -p MemoryMax="$mem_max" -p MemorySwapMax=0 \
+  python3 "$here/../engine/manager.py"

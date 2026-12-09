@@ -1,0 +1,32 @@
+# Scarlet's own Codex home for coding agents on the local model (workers, and the Agent tab when it is set so).
+# Written by the Scarlet server from engine/codex-home/; edit the template there, not the copy.
+model = "qwen4-35b-a3b"
+model_provider = "scarlet"
+model_catalog_json = "@CATALOG@"
+model_reasoning_effort = "low"
+check_for_update_on_startup = false
+include_apps_instructions = false
+include_collaboration_mode_instructions = false
+
+[model_providers.scarlet]
+name = "Scarlet (local model)"
+base_url = "http://127.0.0.1:8086/v1"
+wire_api = "responses"
+requires_openai_auth = false
+stream_idle_timeout_ms = 600000
+
+[features]
+multi_agent = false
+goals = false
+apps = false
+image_generation = false
+tool_suggest = false
+
+[skills]
+include_instructions = false
+
+# a real browser for the agent: started on its first call, closed when idle (scarlet/browser.py)
+[mcp_servers.scarlet-browser]
+command = "python3"
+args = ["@BROWSER@"]
+startup_timeout_sec = 15

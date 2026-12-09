@@ -1,0 +1,67 @@
+#!/bin/sh
+# Scarlet Agent: your own local AI on the PC, the phone and for other AIs.
+#
+#   scarlet start     start the server (page, harness, Codex engine), detached; it also starts with the computer.
+#                     The model is NOT loaded by this.
+#   scarlet app       open the Scarlet window on this PC (starts the server if needed)
+#   scarlet load      load the model (~7 GB of video memory, ~24 GB of RAM)
+#   scarlet unload    unload the model; the server keeps running
+#   scarlet restart   restart the server only (after an update); the model stays loaded or unloaded
+#   scarlet stop      unload the model and stop the server (by the PIDs saved; never by name)
+#   scarlet status    what runs, and the address for the phone
+#   scarlet logs      follow the server's log
+here="$(dirname "$(readlink -f "$0")")"; root="$here/.."
+pids="$HOME/.cache/scarlet/pids"; logs="$HOME/.local/state/scarlet"
+mkdir -p "$pids" "$logs"
+url=http://127.0.0.1:8087
+up() { curl -s -o /dev/null --max-time 2 "$1"; }
+engine() { curl -s --max-time 3 -H 'X-Scarlet: 1' -H 'Content-Type: application/json' -d "{\"action\":\"$1\"}" "$url/engine"; echo; }
+start() {
+  if up "$url/state"; then echo "server: already running"; return; fi
+  CODEX_HOME="${CODEX_HOME:-$HOME/.codex-local}" setsid nohup python3 "$root/scarlet/server.py" >"$logs/server.log" 2>&1 </dev/null &
+  echo $! >"$pids/server.pid"
+  for _ in 1 2 3 4 5 6 7 8 9 10; do up "$url/state" && break; sleep 0.5; done
+  echo "server: started (the model stays unloaded)"
+}
+case "${1:-status}" in
+  start) start ;;
+  app)
+    up "$url/state" || start
+    conf="$HOME/.config/scarlet/desktop.json"
+    # The GPU path first; a window that dies within 5 s is started again on the safe path, which is remembered.
+    ( safe=$(python3 -c 'import json,sys; print(1 if json.load(open(sys.argv[1])).get("safe_render") else 0)' "$conf" 2>/dev/null || echo 0)
+      started=$(date +%s)
+      SCARLET_SAFE_RENDER=$safe python3 "$root/desktop/scarlet-desktop.py" >"$logs/desktop.log" 2>&1 </dev/null
+      code=$?
+      if [ "$safe" = 0 ] && [ $code -ne 0 ] && [ $(( $(date +%s) - started )) -lt 5 ]; then
+        python3 - "$conf" <<'EOPY'
+import json, os, sys
+p = sys.argv[1]
+try:
+    d = json.load(open(p))
+except (OSError, ValueError):
+    d = {}
+d["safe_render"] = True
+os.makedirs(os.path.dirname(p), exist_ok=True)
+json.dump(d, open(p, "w"))
+EOPY
+        SCARLET_SAFE_RENDER=1 python3 "$root/desktop/scarlet-desktop.py" >>"$logs/desktop.log" 2>&1 </dev/null
+      fi ) </dev/null >/dev/null 2>&1 &
+    ;;
+  restart)   # the server only: the model stays as it is
+    pid=$(cat "$pids/server.pid" 2>/dev/null) && grep -qa 'scarlet/server.py' "/proc/$pid/cmdline" 2>/dev/null && kill "$pid"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do up "$url/state" || break; sleep 0.5; done
+    start ;;
+  load) up "$url/state" || start; engine load ;;
+  unload) up "$url/state" && engine unload ;;
+  stop)
+    up "$url/state" && engine unload
+    pid=$(cat "$pids/server.pid" 2>/dev/null) && grep -qa 'scarlet/server.py' "/proc/$pid/cmdline" 2>/dev/null && kill "$pid" && echo "server: stopped ($pid)"
+    rm -f "$pids/server.pid" ;;
+  status)
+    if up "$url/state"; then
+      curl -s "$url/state" | python3 -c 'import json,sys; d=json.load(sys.stdin); m=d.get("model") or {}; print("model:", d.get("engine"), (m.get("model") or {}).get("name", "")); print("server:", "up;", "phone:", d.get("url") or "local only")'
+    else echo "server: off"; fi ;;
+  logs) exec tail -f "$logs/server.log" ;;
+  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac

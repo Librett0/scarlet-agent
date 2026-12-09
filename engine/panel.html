@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Локальная модель</title>
+<style>
+  :root {
+    --bg: #17181a; --card: #202124; --line: #2e3034; --text: #e7e7e4; --dim: #9a9b98; --faint: #6d6e6c;
+    --accent: #4fb477; --warn: #e0a84a; --bad: #e0685a; --blue: #6aa5e8; --violet: #a48be8;
+    --mono: ui-monospace, "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body { font: 14px/1.45 system-ui, "Segoe UI", "Noto Sans", sans-serif; padding: 20px 16px 40px; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0; }
+  .sub { color: var(--dim); font-size: 12.5px; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 999px;
+          background: var(--card); border: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+  .dot.live { animation: pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+  @media (max-width: 940px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cols { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 520px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .label { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+  .big { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .big small { font-size: 13px; font-weight: 400; color: var(--dim); }
+  .note { color: var(--dim); font-size: 12.5px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; border-radius: 3px; background: #2c2e31; overflow: hidden; margin-top: 10px; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .4s ease; }
+  .bar.blue > i { background: var(--blue); } .bar.warn > i { background: var(--warn); } .bar.bad > i { background: var(--bad); }
+  .rows { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .rows span:nth-child(odd) { color: var(--dim); }
+  .rows span:nth-child(even) { text-align: right; }
+  .alert { margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 12.5px; background: #3a2f1c; color: #f0cf8e; }
+  .alert.bad { background: #3d2320; color: #f2b0a6; }
+  .stream h3, .settings h3 { font-size: 13px; font-weight: 600; margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+  .stream section + section { margin-top: 14px; }
+  pre { margin: 0; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: #d5d6d2;
+        background: #1a1b1d; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; max-height: 300px; overflow: auto; }
+  pre.empty { color: var(--faint); font-family: inherit; }
+  section.on pre { border-color: #3d5a48; }
+  .tag { font-size: 11px; font-weight: 400; color: var(--dim); }
+  .settings h3 { margin-top: 16px; } .settings h3:first-of-type { margin-top: 0; }
+  .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .field:first-of-type { border-top: 0; }
+  .field label { flex: 1; min-width: 0; } .field label small { display: block; color: var(--dim); font-size: 12px; }
+  select, input[type=number] { background: #17181a; color: var(--text); border: 1px solid #3a3c40; border-radius: 7px;
+        padding: 5px 8px; font: inherit; width: 150px; }
+  input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--accent); }
+  button { font: inherit; color: var(--text); background: #2f3135; border: 1px solid #44464b; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+  button:hover:not(:disabled) { background: #383a3f; } button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: #2f6b47; border-color: #3d8259; } button.primary:hover:not(:disabled) { background: #36794f; }
+  .actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .saved { color: var(--dim); font-size: 12.5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th { text-align: right; color: var(--dim); font-weight: 400; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { text-align: right; padding: 4px 8px; border-bottom: 1px solid #26282b; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  .scroll { overflow-x: auto; }
+  details { margin-top: 12px; } summary { cursor: pointer; color: var(--dim); }
+  #offline { display: none; margin-bottom: 12px; }
+  #close { display: none; margin-left: auto; width: 30px; height: 30px; padding: 0; border-radius: 8px; font-size: 18px; line-height: 1; }
+  body.embed { padding: 14px 12px 24px; } body.embed #close { display: block; position: fixed; top: 10px; right: 14px; z-index: 5; }
+  body.embed header { padding-right: 44px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="name">Локальная модель</h1>
+    <span class="pill"><span class="dot" id="dot"></span><span id="state">подключаюсь…</span></span>
+    <span class="sub" id="file"></span>
+    <button id="close" title="Закрыть (Esc)">×</button>
+  </header>
+  <div class="alert bad" id="offline">Панель не отвечает: модель остановлена. Она запускается вместе с Local Codex или командой qwen4-server.</div>
+  <div class="alert bad" id="error" style="display:none"></div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">Сейчас</div>
+      <div class="big" id="phase">—</div>
+      <div class="bar blue"><i id="phaseBar"></i></div>
+      <div class="note" id="phaseNote">&nbsp;</div>
+    </div>
+    <div class="card">
+      <div class="label">Контекст</div>
+      <div class="big"><span id="ctxUsed">—</span> <small id="ctxSize"></small></div>
+      <div class="bar" id="ctxBarWrap"><i id="ctxBar"></i></div>
+      <div class="note" id="ctxNote">&nbsp;</div>
+    </div>
+    <div class="card">
+      <div class="label">Скорость</div>
+      <div class="rows">
+        <span>читает запрос</span><span id="readTps">—</span>
+        <span>пишет</span><span id="genTps">—</span>
+        <span>черновик MTP принят</span><span id="draft">—</span>
+        <span>последний запрос</span><span id="lastTime">—</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="label">Память</div>
+      <div class="rows">
+        <span>видеопамять</span><span id="vram">—</span>
+        <span>модель в ОЗУ</span><span id="modelRam">—</span>
+        <span>свободно ОЗУ</span><span id="ramAvail">—</span>
+        <span>своп</span><span id="swap">—</span>
+      </div>
+      <div class="bar" id="vramBarWrap"><i id="vramBar"></i></div>
+      <div class="alert" id="memAlert" style="display:none"></div>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="card stream">
+      <div class="label">Что делает модель <span class="tag" id="liveTag"></span></div>
+      <section id="secThinking"><h3>Размышления</h3><pre id="thinking" class="empty">Пока пусто: здесь появятся мысли модели во время следующего запроса из Codex.</pre></section>
+      <section id="secTool"><h3>Вызов инструмента <span class="tag">команда или файл, который модель пишет</span></h3><pre id="tool" class="empty">—</pre></section>
+      <section id="secAnswer"><h3>Ответ</h3><pre id="answer" class="empty">—</pre></section>
+    </div>
+
+    <div class="card settings">
+      <div class="label">Настройки</div>
+      <h3>Применяются сразу</h3>
+      <div class="field"><label for="effort">Размышления<small>сколько модель думает перед ответом</small></label>
+        <select id="effort">
+          <option value="codex">как выбрано в Codex</option>
+          <option value="none">без размышлений</option>
+          <option value="low">мало (Low)</option>
+          <option value="high">обычно (High)</option>
+          <option value="xhigh">много (Extra High)</option>
+        </select></div>
+      <div class="field"><label for="live_view">Показывать ход работы в Codex<small>чтение запроса и текст команд в окне чата</small></label>
+        <input type="checkbox" id="live_view"></div>
+      <div class="field"><label for="temperature">Температура<small>пусто — как советует Qwen (1.0)</small></label>
+        <input type="number" id="temperature" min="0" max="2" step="0.05" placeholder="1.0"></div>
+      <div class="field"><label for="top_p">Top-p<small>пусто — как советует Qwen (0.95)</small></label>
+        <input type="number" id="top_p" min="0" max="1" step="0.01" placeholder="0.95"></div>
+      <div class="field"><label for="max_output_tokens">Лимит ответа, токенов<small>0 — без лимита</small></label>
+        <input type="number" id="max_output_tokens" min="0" max="131072" step="1024"></div>
+
+      <h3>Требуют перезапуска модели <span class="tag">около полминуты</span></h3>
+      <div class="field"><label for="ctx">Контекст<small>сколько токенов модель держит в голове</small></label>
+        <select id="ctx">
+          <option value="16384">16 тыс.</option><option value="32768">32 тыс.</option>
+          <option value="65536">65 тыс.</option><option value="131072">131 тыс.</option>
+        </select></div>
+      <div class="field"><label for="ubatch">Пакет чтения<small>больше — быстрее читает запрос, больше видеопамяти</small></label>
+        <select id="ubatch"><option value="512">512</option><option value="1024">1024</option><option value="2048">2048</option></select></div>
+      <div class="field"><label for="draft">Ускорение MTP<small>сколько токенов модель угадывает наперёд</small></label>
+        <select id="draft"><option value="0">выключено</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></div>
+      <div class="field"><label for="vision">Зрение<small>понимать картинки, +0,9 ГБ видеопамяти</small></label>
+        <input type="checkbox" id="vision"></div>
+      <div class="note" id="fitNote"></div>
+      <div class="actions">
+        <button class="primary" id="restart" disabled>Применить и перезапустить</button>
+        <button id="reset">Сбросить к рекомендованным</button>
+        <span class="saved" id="saved"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <div class="label">Последние запросы</div>
+    <div class="scroll"><table>
+      <thead><tr><th>Время</th><th>Запрос, ток.</th><th>Чтение, ток/с</th><th>Ответ, ток.</th><th>Письмо, ток/с</th><th>Длилось</th><th>Контекст после</th></tr></thead>
+      <tbody id="history"><tr><td colspan="7" style="color:var(--faint)">Запросов ещё не было.</td></tr></tbody>
+    </table></div>
+    <details id="logBox"><summary>Журнал сервера модели</summary><pre id="log" style="margin-top:8px;max-height:260px"></pre></details>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const num = (n) => Math.round(n).toLocaleString("ru-RU");
+const gb = (mb) => (mb / 1024).toLocaleString("ru-RU", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " ГБ";
+const dur = (s) => s < 60 ? Math.round(s) + " с" : Math.floor(s / 60) + " мин " + Math.round(s % 60) + " с";
+const FIELDS = ["effort", "live_view", "temperature", "top_p", "max_output_tokens", "ctx", "ubatch", "draft", "vision"];
+const PHASES = {
+  idle: ["Готова, ждёт", "var(--accent)", false], reading: ["Читает запрос", "var(--blue)", true],
+  thinking: ["Думает", "var(--violet)", true], answer: ["Пишет ответ", "var(--accent)", true],
+  tool: ["Пишет команду или файл", "var(--warn)", true], writing: ["Пишет", "var(--accent)", true],
+  loading: ["Загружается", "var(--warn)", true], starting: ["Запускается", "var(--warn)", true],
+  restarting: ["Перезапускается", "var(--warn)", true], stopped: ["Остановлена", "var(--faint)", false],
+  failed: ["Не запустилась", "var(--bad)", false],
+};
+let formLoaded = false, saveTimer = null, misses = 0;
+
+function setText(id, text) { const el = $(id); if (el.textContent !== text) el.textContent = text; }
+
+function fillForm(s) {
+  for (const key of FIELDS) {
+    const el = $(key);
+    if (el.type === "checkbox") el.checked = !!s[key];
+    else el.value = s[key] === null || s[key] === undefined ? "" : s[key];
+  }
+}
+
+function readForm() {
+  const numOrNull = (id) => $(id).value.trim() === "" ? null : Number($(id).value);
+  return {
+    effort: $("effort").value, live_view: $("live_view").checked,
+    temperature: numOrNull("temperature"), top_p: numOrNull("top_p"),
+    max_output_tokens: Math.max(0, Math.round(Number($("max_output_tokens").value) || 0)),
+    ctx: Number($("ctx").value), ubatch: Number($("ubatch").value), draft: Number($("draft").value), vision: $("vision").checked,
+  };
+}
+
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Qwen4-Panel": "1" }, body: JSON.stringify(body || {}) });
+  return r.json();
+}
+
+function saveSoon() {
+  setText("saved", "сохраняю…");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try { await post("/qwen4/api/settings", readForm()); setText("saved", "сохранено"); }
+    catch { setText("saved", "не удалось сохранить"); }
+  }, 350);
+}
+
+function streamBox(id, sec, text, active) {
+  const pre = $(id), had = pre.dataset.text || "";
+  if (text !== had) {
+    const stick = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
+    pre.dataset.text = text;
+    pre.textContent = text || "—";
+    pre.classList.toggle("empty", !text);
+    if (stick) pre.scrollTop = pre.scrollHeight;
+  }
+  $(sec).classList.toggle("on", active);
+}
+
+function render(d) {
+  const m = d.model, a = d.activity, phase = PHASES[a.phase] || PHASES.writing;
+  setText("name", m.name);
+  setText("file", m.file + " · контекст " + num(m.applied.ctx) + " · пакет " + m.applied.ubatch + (m.applied.vision ? " · зрение" : ""));
+  $("dot").style.background = phase[1]; $("dot").classList.toggle("live", phase[2]);
+  setText("state", phase[0]);
+  const err = $("error");
+  err.style.display = m.state === "failed" ? "block" : "none";
+  if (m.state === "failed") err.textContent = "Модель не запустилась: " + (m.error || "причина неизвестна") + ". Проверьте настройки (контекст, пакет чтения) и нажмите «Применить и перезапустить».";
+
+  // now
+  let phaseText = phase[0], bar = 0, note = " ";
+  if (a.phase === "reading") {
+    bar = a.progress * 100; phaseText += " · " + Math.round(bar) + "%";
+    note = (a.prompt_total ? num(a.prompt_total) + " токенов" : "") + (a.read_tps ? " · " + num(a.read_tps) + " ток/с" : "") + (a.since ? " · " + dur(d.now - a.since) : "");
+  } else if (["thinking", "answer", "tool", "writing"].includes(a.phase)) {
+    bar = 100; note = num(a.decoded) + " токенов написано" + (a.gen_tps ? " · " + a.gen_tps.toFixed(1) + " ток/с" : "") + (a.since ? " · " + dur(d.now - a.since) : "");
+  } else if (["loading", "starting", "restarting"].includes(a.phase)) {
+    note = "идёт " + dur(d.now - m.since) + ", обычно около полминуты";
+  } else if (a.phase === "idle") {
+    note = "работает " + dur(d.now - m.since);
+  }
+  setText("phase", phaseText); $("phaseBar").style.width = bar + "%"; setText("phaseNote", note);
+
+  // context
+  const c = d.context, share = c.size ? c.used / c.size : 0;
+  setText("ctxUsed", num(c.used)); setText("ctxSize", "из " + num(c.size) + " токенов");
+  $("ctxBar").style.width = Math.min(100, share * 100) + "%";
+  $("ctxBarWrap").className = "bar" + (share > 0.9 ? " bad" : share > 0.75 ? " warn" : "");
+  setText("ctxNote", c.size ? Math.round(share * 100) + "% занято · свободно " + num(Math.max(0, c.size - c.used)) : " ");
+
+  // speed
+  const last = d.last;
+  setText("readTps", a.phase === "reading" && a.read_tps ? num(a.read_tps) + " ток/с" : last && last.prompt_tps ? num(last.prompt_tps) + " ток/с" : "—");
+  setText("genTps", a.gen_tps ? a.gen_tps.toFixed(1) + " ток/с" : last && last.gen_tps ? last.gen_tps.toFixed(1) + " ток/с" : "—");
+  setText("draft", last && last.draft != null ? Math.round(last.draft * 100) + "%" : "—");
+  setText("lastTime", last ? dur(last.seconds) : "—");
+
+  // memory
+  const r = d.resources || {};
+  setText("vram", r.vram_total ? gb(r.vram_used) + " из " + gb(r.vram_total) : "—");
+  setText("modelRam", r.model_ram ? gb(r.model_ram) : "—");
+  setText("ramAvail", r.ram_avail != null ? gb(r.ram_avail) : "—");
+  setText("swap", r.swap_total ? gb(r.swap_used) + " из " + gb(r.swap_total) : "—");
+  const v = r.vram_total ? r.vram_used / r.vram_total : 0;
+  $("vramBar").style.width = v * 100 + "%"; $("vramBarWrap").className = "bar" + (v > 0.97 ? " bad" : v > 0.92 ? " warn" : "");
+  const tight = r.ram_avail != null && r.ram_avail < 2500 && m.state === "ready";
+  $("memAlert").style.display = tight ? "block" : "none";
+  if (tight) $("memAlert").textContent = "Мало свободной памяти: система выгружает части модели на диск, и она работает в разы медленнее. Закройте тяжёлые программы.";
+
+  // live text
+  const l = d.live;
+  setText("liveTag", l.id ? (l.active ? "запрос идёт " + dur(d.now - l.started) : "последний запрос") : "");
+  streamBox("thinking", "secThinking", l.thinking, l.active && l.kind === "thinking");
+  streamBox("tool", "secTool", l.tool, l.active && l.kind === "tool");
+  streamBox("answer", "secAnswer", l.answer, l.active && l.kind === "answer");
+  if (!l.thinking) { $("thinking").textContent = "Пока пусто: здесь появятся мысли модели во время следующего запроса из Codex."; }
+
+  // settings
+  if (!formLoaded) { fillForm(d.settings); formLoaded = true; }
+  $("restart").disabled = !(m.restart_needed || m.state === "failed" || m.state === "stopped") || ["loading", "starting", "restarting"].includes(m.state);
+  const s = d.settings, e = d.effective, notes = [];
+  if (e.ubatch !== s.ubatch) notes.push(s.ctx > 65536 ? "С контекстом 131 тыс. пакет чтения будет 512: иначе не хватает видеопамяти." : "Со зрением пакет чтения будет 1024: иначе не хватает видеопамяти.");
+  if (s.ctx > 65536 && s.vision) notes.push("Контекст 131 тыс. вместе со зрением не проверялся и может не поместиться.");
+  if (m.restart_needed) notes.push("Есть изменения, которые вступят в силу после перезапуска.");
+  setText("fitNote", notes.join(" "));
+
+  // history
+  if (d.history.length) {
+    $("history").innerHTML = d.history.map((h) => "<tr><td>" + new Date(h.time * 1000).toLocaleTimeString("ru-RU") + (h.cancelled ? " · отменён" : "") + "</td><td>" + num(h.prompt_n) +
+      "</td><td>" + (h.prompt_tps ? num(h.prompt_tps) : "—") + "</td><td>" + num(h.gen_n) + "</td><td>" + (h.gen_tps ? h.gen_tps.toFixed(1) : "—") +
+      "</td><td>" + dur(h.seconds) + "</td><td>" + num(h.ctx) + "</td></tr>").join("");
+  }
+}
+
+async function tick() {
+  if (document.hidden) return;
+  try {
+    const d = await (await fetch("/qwen4/api/state", { cache: "no-store" })).json();
+    misses = 0; $("offline").style.display = "none";
+    render(d);
+    if ($("logBox").open) {
+      const log = await (await fetch("/qwen4/api/log", { cache: "no-store" })).json();
+      const pre = $("log"), stick = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
+      pre.textContent = log.lines.slice(-120).join("\n");
+      if (stick) pre.scrollTop = pre.scrollHeight;
+    }
+  } catch {
+    if (++misses > 3) { $("offline").style.display = "block"; setText("state", "нет связи"); $("dot").style.background = "var(--faint)"; $("dot").classList.remove("live"); }
+  }
+}
+
+for (const key of FIELDS) $(key).addEventListener("change", saveSoon);
+$("restart").addEventListener("click", async () => {
+  if (!confirm("Перезапустить модель? Это займёт около полминуты; запрос, который идёт сейчас в Codex, оборвётся.")) return;
+  clearTimeout(saveTimer);
+  await post("/qwen4/api/settings", readForm());
+  await post("/qwen4/api/restart");
+  setText("saved", "перезапускаю…");
+});
+$("reset").addEventListener("click", async () => {
+  const d = await (await fetch("/qwen4/api/state")).json();
+  fillForm(d.defaults); saveSoon();
+});
+if (new URLSearchParams(location.search).has("embed")) {
+  // Shown as a drawer inside the Codex window (see inject.py): the window closes it.
+  document.body.classList.add("embed");
+  $("close").addEventListener("click", () => parent.postMessage("qwen4:close", "*"));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") parent.postMessage("qwen4:close", "*"); });
+}
+tick(); setInterval(tick, 700);
+document.addEventListener("visibilitychange", tick);
+</script>
+</body>
+</html>

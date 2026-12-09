@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+# Android build output and the signing key: generated locally by android/build.sh
+android/build/
+android/*.apk
+android/*.idsig
+android/*.keystore
+android/*.jks
+# per-machine state that must never be committed
+*.bak*
+*.log
+.env
+.env.*
+engine/strata/run-*.json
